@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Detail Pro</title>
+<meta name="claude:search" content="Detail Pro is a mobile job manager for a car detailing business. You pick packages, take before and after photos, build an invoice, send it with photos through Gmail or the share sheet, and schedule appointments with Google Calendar links. Dark and light themes, phone-first layout.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#66727f;--ac:#0b7bd6;--act:#fff;--bd:#dfe4ea;--ok:#1a8f4c;--wa:#c27a00}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1418;--card:#182028;--tx:#e8eef3;--mu:#8fa0ae;--ac:#3b9cf0;--act:#06121d;--bd:#2a3541;--ok:#4cc38a;--wa:#e0a43a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1418;--card:#182028;--tx:#e8eef3;--mu:#8fa0ae;--ac:#3b9cf0;--act:#06121d;--bd:#2a3541;--ok:#4cc38a;--wa:#e0a43a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;padding-bottom:80px}
+main{max-width:640px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:4px 0 12px}h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}.sp{justify-content:space-between}.wrap{flex-wrap:wrap}
+input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:8px}
+textarea{min-height:70px}
+button,.btn{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--ac);color:var(--act);font-weight:600;text-decoration:none;display:inline-block;text-align:center}
+button.g,.btn.g{background:transparent;color:var(--ac);border:1px solid var(--bd)}button.d{background:transparent;color:#d33;border:1px solid var(--bd)}
+button.s{padding:6px 10px;font-size:14px}
+.chip{padding:8px 12px;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-weight:500}
+.chip.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mu)}
+.ok{color:var(--ok);border-color:var(--ok)}.wa{color:var(--wa);border-color:var(--wa)}
+.mu{color:var(--mu);font-size:14px}
+.ph{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.ph .t{position:relative;flex:none}.ph img{width:96px;height:96px;object-fit:cover;border-radius:10px;display:block;background:var(--bd)}
+.ph .x{position:absolute;top:2px;right:2px;padding:0 7px;border-radius:99px;background:#000a;color:#fff;font-size:14px}
+.add{flex:none;width:96px;height:96px;border:2px dashed var(--bd);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--ac);font-size:30px;position:relative}
+.add input{position:absolute;inset:0;opacity:0;margin:0;padding:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:transparent;color:var(--mu);border-radius:0;padding:14px 4px}nav button.on{color:var(--ac)}
+.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));box-shadow:0 4px 14px #0004;border-radius:99px;padding:14px 20px}
+table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid var(--bd)}td:last-child{text-align:right}
+.tot td{border:0;font-weight:700}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#222;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<script>
+const $=document.getElementById('app'),NAV=document.getElementById('nav');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+(+n||0).toFixed(2);
+const uid=()=>Math.random().toString(36).slice(2,10);
+let D={biz:{name:'My Detailing',email:'',phone:'',tax:0,next:1001},pk:[{id:'p1',name:'Basic Wash & Wax',price:60},{id:'p2',name:'Interior Detail',price:120},{id:'p3',name:'Full Detail',price:220}],jobs:[]};
+try{const s=localStorage.getItem('dp1');if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
+const save=()=>{try{localStorage.setItem('dp1',JSON.stringify(D))}catch(e){toast('Could not save on this device')}};
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3000)}
+// photo storage (IndexedDB)
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('dp',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const mem={};
+async function putP(id,b){mem[id]=b;try{const d=await idb();await new Promise((r,j)=>{const t=d.transaction('p','readwrite');t.objectStore('p').put(b,id);t.oncomplete=r;t.onerror=()=>j(t.error)})}catch(e){toast('Photo added, but this page can’t store photos permanently. Open the https link instead.')}}
+async function getP(id){if(mem[id])return mem[id];try{const d=await idb();return await new Promise(r=>{const q=d.transaction('p').objectStore('p').get(id);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
+async function delP(id){try{const d=await idb();d.transaction('p','readwrite').objectStore('p').delete(id)}catch(e){}}
+async function shrink(f){let bm;try{bm=await createImageBitmap(f)}catch(e){bm=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('Unsupported photo format'));i.src=URL.createObjectURL(f)})}const w=bm.width||bm.naturalWidth,h=bm.height||bm.naturalHeight;const s=Math.min(1,1400/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.82))}
+async function fillImgs(){for(const im of document.querySelectorAll('img[data-p]')){const b=await getP(im.dataset.p);if(b)im.src=URL.createObjectURL(b)}}
+// backup
+async function exportAll(){const ids=new Set();D.jobs.forEach(j=>[...j.before,...j.after].forEach(i=>ids.add(i)));const ph={};for(const id of ids){const b=await getP(id);if(b)ph[id]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}
+const blob=new Blob([JSON.stringify({v:1,D,ph})],{type:'application/json'});const name='detail-pro-backup-'+new Date().toISOString().slice(0,10)+'.json';
+try{const file=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('Backup saved to Downloads')}
+const d2b=s=>{const[m,x]=s.split(','),t=m.slice(5,m.indexOf(';')),bin=atob(x),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:t})};
+async function importAll(f){try{const o=JSON.parse(await f.text());if(!o.D||!Array.isArray(o.D.jobs))throw 0;for(const id in o.ph)await putP(id,d2b(o.ph[id]));D=o.D;save();toast('Restored '+D.jobs.length+' jobs');view='jobs';render()}catch(e){toast('That isn’t a valid backup file')}}
+// state
+let view='jobs',cur=null;
+const total=j=>{const sub=j.items.reduce((a,i)=>a+(+i.price||0),0),tax=sub*(+D.biz.tax||0)/100;return{sub,tax,tot:sub+tax}};
+const newJob=()=>({id:uid(),cust:'',email:'',phone:'',vehicle:'',date:'',time:'',notes:'',status:'Scheduled',paid:false,items:[],before:[],after:[],num:0});
+const fmtD=d=>d?new Date(d+'T00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}):'No date';
+const fmtT=t=>{if(!t)return'';const[h,m]=t.split(':');return ' '+((h%12)||12)+':'+m+(h<12?' AM':' PM')};
+function calLink(j){if(!j.date)return'';const t=j.time||'09:00';const s=new Date(j.date+'T'+t),e=new Date(s.getTime()+2*3600e3);const f=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'00';
+return'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Detail: '+(j.cust||'Customer')+(j.vehicle?' – '+j.vehicle:''))+'&dates='+f(s)+'/'+f(e)+'&details='+encodeURIComponent(j.items.map(i=>i.name).join(', ')+(j.phone?'\nPhone: '+j.phone:'')+(j.notes?'\n'+j.notes:''))}
+function invText(j){const t=total(j);return D.biz.name+' – Invoice #'+j.num+'\nDate: '+(j.date||'')+'\nCustomer: '+j.cust+(j.vehicle?'\nVehicle: '+j.vehicle:'')+'\n\n'+j.items.map(i=>i.name+': '+money(i.price)).join('\n')+'\n\nSubtotal: '+money(t.sub)+(D.biz.tax?'\nTax ('+D.biz.tax+'%): '+money(t.tax):'')+'\nTotal: '+money(t.tot)+'\nStatus: '+(j.paid?'PAID':'DUE')+'\n\nThank you for your business!'+(D.biz.phone?'\n'+D.biz.phone:'')}
+function smsLink(j){return'sms:'+encodeURIComponent((j.phone||'').replace(/[^\d+]/g,''))+'?body='+encodeURIComponent(invText(j))}
+function gmailLink(j){return'https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(j.email)+'&su='+encodeURIComponent(D.biz.name+' Invoice #'+j.num)+'&body='+encodeURIComponent(invText(j))}
+function render(){
+ NAV.innerHTML=['jobs:Jobs','sched:Schedule','done:Completed','set:Settings'].map(x=>{const[k,l]=x.split(':');return`<button data-a="nav" data-v="${k}" class="${view===k?'on':''}">${l}</button>`}).join('');
+ NAV.style.display=(view==='edit'||view==='inv')?'none':'flex';
+ let h='';
+ if(view==='jobs'){
+  const js=[...D.jobs].filter(j=>!j.paid).reverse();
+  h=`<h1>${esc(D.biz.name)}</h1>`+(js.length?js.map(j=>{const t=total(j);return`<div class="card" data-a="open" data-id="${j.id}"><div class="row sp"><b>${esc(j.cust||'No name')}</b><b>${money(t.tot)}</b></div><div class="mu">${esc(j.vehicle)}</div><div class="row sp wrap" style="margin-top:6px"><span class="mu">${fmtD(j.date)}${fmtT(j.time)}</span><span><span class="badge ${j.status==='Done'?'ok':''}">${esc(j.status)}</span> ${j.num?`<span class="badge ${j.paid?'ok':'wa'}">${j.paid?'Paid':'Due'}</span>`:''}</span></div></div>`}).join(''):'<p class="mu">No jobs yet. Tap “+ New job” to start.</p>')+'<button class="fab" data-a="new">+ New job</button>';
+ }
+ if(view==='sched'){
+  const js=D.jobs.filter(j=>j.date&&!j.paid).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const today=new Date().toISOString().slice(0,10);let last='';
+  h='<h1>Schedule</h1>'+(js.length?js.map(j=>{let hd='';if(j.date!==last){last=j.date;hd=`<h2>${fmtD(j.date)}${j.date===today?' · Today':''}</h2>`}return hd+`<div class="card" data-a="open" data-id="${j.id}"><div class="row sp"><b>${fmtT(j.time).trim()||'Any time'} · ${esc(j.cust)}</b><span class="badge ${j.status==='Done'?'ok':''}">${esc(j.status)}</span></div><div class="mu">${esc(j.vehicle)} ${esc(j.items.map(i=>i.name).join(', '))}</div></div>`}).join(''):'<p class="mu">No appointments yet. Add a date to a job and it shows up here.</p>')+'<button class="fab" data-a="new">+ New job</button>';
+ }
+ if(view==='done'){const js=D.jobs.filter(j=>j.paid).sort((a,b)=>b.num-a.num);const sum=js.reduce((a,j)=>a+total(j).tot,0);h=`<h1>Completed</h1><div class="card row sp"><span class="mu">${js.length} paid invoice${js.length===1?'':'s'}</span><b>${money(sum)}</b></div>`+(js.length?js.map(j=>`<div class="card" data-a="openinv" data-id="${j.id}"><div class="row sp"><b>#${j.num} · ${esc(j.cust||'No name')}</b><b>${money(total(j).tot)}</b></div><div class="mu">${esc(j.vehicle)}</div><div class="row sp" style="margin-top:6px"><span class="mu">${fmtD(j.date)}</span><span class="badge ok">Paid · Completed</span></div></div>`).join(''):'<p class="mu">Jobs you mark as paid move here as completed invoices. Tap one to view it or send it again.</p>')}
+ if(view==='set'){
+  h=`<h1>Settings</h1><div class="card"><label class="mu">Business name</label><input data-k="biz.name" value="${esc(D.biz.name)}"><label class="mu">Business email</label><input data-k="biz.email" type="email" value="${esc(D.biz.email)}"><label class="mu">Business phone</label><input data-k="biz.phone" type="tel" value="${esc(D.biz.phone)}"><label class="mu">Sales tax %</label><input data-k="biz.tax" type="number" step="0.01" value="${esc(D.biz.tax)}"></div><h2>Packages</h2>`+D.pk.map((p,i)=>`<div class="card"><input data-k="pk.${i}.name" value="${esc(p.name)}"><div class="row"><input data-k="pk.${i}.price" type="number" step="0.01" value="${esc(p.price)}" style="margin:0"><button class="d s" data-a="delpk" data-i="${i}">Delete</button></div></div>`).join('')+'<button class="g" data-a="addpk">+ Add package</button><h2>Backup &amp; move to a new phone</h2><div class="card"><p class="mu" style="margin-top:0">Your jobs and photos live only in this phone’s browser. Export a backup file regularly, and use Restore on a new phone to bring everything over.</p><button data-a="export" style="width:100%;margin-bottom:8px">Export backup</button><label class="btn g" style="display:block;position:relative">Restore from backup<input type="file" accept=".json,application/json" data-a="restore" style="position:absolute;inset:0;opacity:0;margin:0"></label><p class="mu" style="margin-bottom:0">Restoring replaces what’s currently in the app.</p></div>';
+ }
+ if(view==='edit'){
+  const j=cur;
+  const ph=(k)=>`<div class="ph">${j[k].map(id=>`<div class="t"><img data-p="${id}" alt=""><button class="x" data-a="delph" data-k="${k}" data-id="${id}">×</button></div>`).join('')}<label class="add">+<input type="file" accept="image/*" multiple data-a="photo" data-k="${k}"></label></div>`;
+  h=`<div class="row sp"><button class="g s" data-a="back">‹ Back</button><button class="s" data-a="saveback">Save</button></div><h1>${D.jobs.includes(j)?'Edit job':'New job'}</h1>
+  <h2>Customer</h2><div class="card"><input data-k="cur.cust" placeholder="Name" value="${esc(j.cust)}"><input data-k="cur.email" type="email" placeholder="Email" value="${esc(j.email)}"><input data-k="cur.phone" type="tel" placeholder="Phone" value="${esc(j.phone)}"><input data-k="cur.vehicle" placeholder="Vehicle (year, make, model, color)" value="${esc(j.vehicle)}"></div>
+  <h2>Appointment</h2><div class="card row"><input data-k="cur.date" type="date" value="${esc(j.date)}" style="margin:0"><input data-k="cur.time" type="time" value="${esc(j.time)}" style="margin:0"></div>
+  ${j.date?`<a class="btn g s" target="_blank" rel="noopener" href="${calLink(j)}">Add to Google Calendar</a>`:''}
+  <h2>Packages</h2><div class="row wrap">${D.pk.map(p=>`<button class="chip ${j.items.some(i=>i.pid===p.id)?'on':''}" data-a="pick" data-id="${p.id}">${esc(p.name)} · ${money(p.price)}</button>`).join('')}</div>
+  <div class="card" style="margin-top:10px">${j.items.map((i,n)=>`<div class="row"><input data-k="cur.items.${n}.name" value="${esc(i.name)}"><input data-k="cur.items.${n}.price" type="number" step="0.01" value="${esc(i.price)}" style="width:100px"><button class="d s" data-a="delitem" data-i="${n}" style="margin-bottom:8px">×</button></div>`).join('')||'<span class="mu">Pick a package or add a custom line.</span>'}<button class="g s" data-a="custom">+ Custom line</button><div style="text-align:right;margin-top:8px"><b>Total ${money(total(j).tot)}</b></div></div>
+  <h2>Custom package</h2><div class="card"><input id="cpn" placeholder="Package name (e.g. Ceramic coat + engine bay)"><input id="cpp" type="number" step="0.01" inputmode="decimal" placeholder="Price"><div class="row wrap"><button data-a="cpadd" style="flex:1">Add to this job</button><button class="g" data-a="cpsave" style="flex:1">Add &amp; save to my packages</button></div><p class="mu" style="margin:8px 0 0">Tap any line above to change its name or price on the spot.</p></div><h2>Before photos</h2>${ph('before')}<h2>After photos</h2>${ph('after')}
+  <h2>Notes</h2><textarea data-k="cur.notes" placeholder="Notes">${esc(j.notes)}</textarea>
+  <select data-k="cur.status">${['Scheduled','In progress','Done'].map(s=>`<option ${j.status===s?'selected':''}>${s}</option>`).join('')}</select>
+  <div class="row"><button data-a="mkinv" style="flex:1">${j.num?'View invoice':'Create invoice'}</button>${D.jobs.includes(j)?'<button class="d" data-a="deljob">Delete</button>':''}</div>`;
+ }
+ if(view==='inv'){
+  const j=cur,t=total(j);
+  h=`<div class="row sp"><button class="g s" data-a="toedit">‹ Job</button><button class="g s" data-a="back">Done</button></div><div class="card" style="margin-top:12px"><div class="row sp"><b style="font-size:20px">${esc(D.biz.name)}</b><span class="mu">#${j.num}</span></div><div class="mu">${esc(D.biz.email)} ${esc(D.biz.phone)}</div><hr style="border:0;border-top:1px solid var(--bd)"><b>${esc(j.cust)}</b><div class="mu">${esc(j.email)} ${esc(j.phone)}<br>${esc(j.vehicle)}<br>${esc(j.date)}</div><table style="margin-top:10px">${j.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${money(i.price)}</td></tr>`).join('')}<tr><td class="mu">Subtotal</td><td>${money(t.sub)}</td></tr>${D.biz.tax?`<tr><td class="mu">Tax (${esc(D.biz.tax)}%)</td><td>${money(t.tax)}</td></tr>`:''}<tr class="tot"><td>Total</td><td>${money(t.tot)}</td></tr></table>
+  <div class="row sp" style="margin-top:10px"><span class="badge ${j.paid?'ok':'wa'}">${j.paid?'Paid':'Due'}</span><button class="g s" data-a="paid">Mark ${j.paid?'unpaid':'paid'}</button></div>
+  ${(j.before.length||j.after.length)?`<h2>Before / After</h2><div class="ph">${[...j.before,...j.after].map(id=>`<div class="t"><img data-p="${id}" alt=""></div>`).join('')}</div>`:''}</div>
+  <button data-a="share" style="width:100%">Send via Gmail with photos</button><a class="btn g s" style="width:100%;margin-top:8px" target="_blank" rel="noopener" href="${gmailLink(j)}">Text-only Gmail draft (no photos)</a><button class="g" data-a="sharetxt" style="width:100%;margin-top:8px">Text invoice with photos</button><a class="btn g s" style="width:100%;margin-top:8px" href="${smsLink(j)}">Text-only message (no photos)</a><button class="g" data-a="copy" style="width:100%;margin-top:8px">Copy invoice text</button><p class="mu">Tap a “with photos” button, then pick Gmail or Messages in the share sheet. The invoice text and all before/after photos attach automatically. The share sheet can’t be told who to send to, so the customer’s email (for Gmail) or phone number (for texting) is copied for you: paste it into the To field.</p>`;
+ }
+ $.innerHTML=h;fillImgs();
+}
+// events
+const setPath=(p,v)=>{const a=p.split('.');let o=a[0]==='cur'?cur:D;if(a[0]==='cur')a.shift();while(a.length>1)o=o[a.shift()];o[a[0]]=v};
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k||e.target.type==='file')return;let v=e.target.value;if(e.target.type==='number')v=v===''?0:+v;setPath(k,v);if(!k.startsWith('cur.'))save()});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.k&&view==='edit'&&(t.type==='date'||t.tagName==='SELECT'||t.dataset.k.includes('price')))render();if(t.dataset.a==='photo')addPhotos(t);if(t.dataset.a==='restore'&&t.files[0])importAll(t.files[0])});
+async function addPhotos(inp){const k=inp.dataset.k,fs=[...inp.files];for(const f of fs){try{const b=await shrink(f),id=uid();await putP(id,b);cur[k].push(id)}catch(e){toast('Photo failed: '+((e&&e.message)||e))}}if(D.jobs.includes(cur))save();render()}
+function commit(){if(!D.jobs.includes(cur))D.jobs.push(cur);save()}
+document.addEventListener('click',async e=>{
+ const el=e.target.closest('[data-a]');if(!el||el.type==='file')return;const a=el.dataset.a,d=el.dataset;
+ if(a==='nav'){view=d.v;render()}
+ else if(a==='new'){cur=newJob();view='edit';render()}
+ else if(a==='open'){cur=D.jobs.find(j=>j.id===d.id);view='edit';render()}
+ else if(a==='openinv'){cur=D.jobs.find(j=>j.id===d.id);view='inv';render()}
+ else if(a==='back'){view=(view==='inv'&&cur&&cur.paid)?'done':'jobs';cur=null;render()}
+ else if(a==='saveback'){commit();toast('Saved');view='jobs';render()}
+ else if(a==='toedit'){view='edit';render()}
+ else if(a==='pick'){const p=D.pk.find(x=>x.id===d.id),i=cur.items.findIndex(x=>x.pid===p.id);if(i>=0)cur.items.splice(i,1);else cur.items.push({pid:p.id,name:p.name,price:p.price});render()}
+ else if(a==='custom'){cur.items.push({name:'',price:0});render()}
+ else if(a==='cpadd'||a==='cpsave'){const n=document.getElementById('cpn').value.trim(),p=+document.getElementById('cpp').value||0;if(!n){toast('Give the package a name');return}let pid;if(a==='cpsave'){pid=uid();D.pk.push({id:pid,name:n,price:p});save();toast('Saved to your packages')}cur.items.push({pid,name:n,price:p});render()}
+ else if(a==='delitem'){cur.items.splice(+d.i,1);render()}
+ else if(a==='delph'){cur[d.k]=cur[d.k].filter(x=>x!==d.id);delP(d.id);if(D.jobs.includes(cur))save();render()}
+ else if(a==='deljob'){if(el.dataset.sure){[...cur.before,...cur.after].forEach(delP);D.jobs=D.jobs.filter(j=>j!==cur);save();view='jobs';render()}else{el.dataset.sure=1;el.textContent='Tap again to delete'}}
+ else if(a==='mkinv'){if(!cur.num){cur.num=D.biz.next++}commit();view='inv';render()}
+ else if(a==='paid'){cur.paid=!cur.paid;if(cur.paid){cur.status='Done';toast('Marked paid. Moves to Completed when you tap Done.')}save();render()}
+ else if(a==='export'){exportAll()}
+ else if(a==='addpk'){D.pk.push({id:uid(),name:'New package',price:0});save();render()}
+ else if(a==='delpk'){D.pk.splice(+d.i,1);save();render()}
+ else if(a==='copy'){try{await navigator.clipboard.writeText(invText(cur));toast('Copied')}catch(x){toast('Copy not available')}}
+ else if(a==='share'||a==='sharetxt'){
+  const cp=a==='sharetxt'?cur.phone:cur.email;if(cp){try{navigator.clipboard.writeText(cp)}catch(x){}}
+  const files=[];let n=1;for(const id of [...cur.before,...cur.after]){const b=await getP(id);if(b)files.push(new File([b],(cur.before.includes(id)?'before':'after')+'-'+(n++)+'.jpg',{type:'image/jpeg'}))}
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({title:D.biz.name+' Invoice #'+cur.num,text:invText(cur),files});return}}catch(x){if(x.name==='AbortError')return}
+  try{if(navigator.share){await navigator.share({title:D.biz.name+' Invoice #'+cur.num,text:invText(cur)});toast('Photos could not be attached here');return}}catch(x){if(x.name==='AbortError')return}
+  toast('Sharing isn’t available here. Use the Gmail button.');
+ }
+});
+render();
+</script>
+</body>
+</html>
